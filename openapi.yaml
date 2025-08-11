@@ -1,0 +1,369 @@
+openapi: 3.0.3
+info:
+  title: Task Aggregator API
+  version: "1.0.0"
+  description: OpenAPI spec for the task aggregator platform
+servers:
+  - url: https://api.example.com
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    User:
+      type: object
+      properties:
+        user_id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        gender:
+          type: string
+          enum: ['M','F']
+        country:
+          type: string
+        daily_limit:
+          type: number
+        weekly_payout_day:
+          type: string
+        status:
+          type: string
+          enum: ['active','inactive','banned']
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    Task:
+      type: object
+      properties:
+        task_id:
+          type: integer
+        type:
+          type: string
+        description:
+          type: string
+        duration:
+          type: integer
+        original_price:
+          type: number
+        worker_price:
+          type: number
+        status:
+          type: string
+          enum: ['open','closed']
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    TaskExecution:
+      type: object
+      properties:
+        execution_id:
+          type: integer
+        task_id:
+          type: integer
+        user_id:
+          type: integer
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: ['in_progress','completed','failed']
+        result:
+          type: object
+    Payment:
+      type: object
+      properties:
+        payment_id:
+          type: integer
+        user_id:
+          type: integer
+        amount:
+          type: number
+        payment_date:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: ['pending','completed','failed']
+    AuthRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+      required: [email, password]
+    RegisterRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+        gender:
+          type: string
+        country:
+          type: string
+      required: [name, email, password]
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        user:
+          $ref: '#/components/schemas/User'
+    StartTaskRequest:
+      type: object
+      properties:
+        session_id:
+          type: string
+    SubmitTaskRequest:
+      type: object
+      properties:
+        execution_id:
+          type: integer
+        result:
+          type: object
+    Error:
+      type: object
+      properties:
+        code:
+          type: integer
+        message:
+          type: string
+paths:
+  /api/auth/register:
+    post:
+      summary: Register new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/auth/login:
+    post:
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/auth/me:
+    get:
+      summary: Current user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current user data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+  /api/tasks:
+    get:
+      summary: List tasks
+      parameters:
+        - in: query
+          name: type
+          schema:
+            type: string
+        - in: query
+          name: duration
+          schema:
+            type: integer
+        - in: query
+          name: status
+          schema:
+            type: string
+      responses:
+        '200':
+          description: list of tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+  /api/tasks/{id}:
+    get:
+      summary: Get task by id
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Task object
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/tasks/{id}/start:
+    post:
+      summary: Start a task execution
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartTaskRequest'
+      responses:
+        '200':
+          description: Execution started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskExecution'
+  /api/tasks/{id}/submit:
+    post:
+      summary: Submit task results
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitTaskRequest'
+      responses:
+        '200':
+          description: Execution completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskExecution'
+  /api/me/balance:
+    get:
+      summary: Get current user's balance
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Balance
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  available:
+                    type: number
+                  pending:
+                    type: number
+  /api/admin/tasks:
+    get:
+      summary: Admin list tasks
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Admin tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+  /api/admin/tasks/import:
+    post:
+      summary: Admin import tasks via CSV
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Import result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  imported:
+                    type: integer
+  /api/admin/payouts/process:
+    post:
+      summary: Trigger payout processing (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Job started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  job_id:
+                    type: string
